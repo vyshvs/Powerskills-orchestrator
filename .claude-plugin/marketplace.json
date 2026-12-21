@@ -1,0 +1,33 @@
+{
+  "name": "powerskills-marketplace",
+  "owner": {
+    "name": "vyshvs",
+    "email": "vyshvs@users.noreply.github.com"
+  },
+  "metadata": {
+    "description": "PowerSkills automatic cross-provider skill and agent orchestration",
+    "version": "3.6.0"
+  },
+  "plugins": [
+    {
+      "name": "powerskills-memory-orchestrator",
+      "source": "./",
+      "description": "Routes enquiries across bundled and host-installed skills and agents with availability-aware model tiers, persistent memory, and verification workflows.",
+      "version": "3.6.0",
+      "author": {
+        "name": "vyshvs",
+        "email": "vyshvs@users.noreply.github.com"
+      },
+      "homepage": "https://github.com/vyshvs/Powerskills-orchestrator",
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": [
+        "orchestration",
+        "memory",
+        "sub-agents",
+        "workflows",
+        "trading"
+      ]
+    }
+  ]
+}

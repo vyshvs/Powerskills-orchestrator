@@ -1,0 +1,22 @@
+{
+  "name": "powerskills-memory-orchestrator",
+  "version": "3.6.0",
+  "description": "Automatically routes every enquiry across PowerSkills and host-installed skills and agents. Includes a licensed specialist catalog, provider-neutral model tiers, persistent memory, trading tools, and verification workflows.",
+  "author": {
+    "name": "vyshvs",
+    "email": "vyshvs@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/vyshvs/Powerskills-orchestrator",
+  "repository": "https://github.com/vyshvs/Powerskills-orchestrator",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "memory",
+    "sub-agents",
+    "workflows",
+    "parallel-execution",
+    "session-recording",
+    "trading",
+    "backtesting"
+  ]
+}

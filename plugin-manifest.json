@@ -1,0 +1,91 @@
+{
+  "name": "powerskills-memory-orchestrator",
+  "version": "3.6.0",
+  "displayName": "PowerSkills Universal Orchestrator",
+  "description": "Automatically routes every enquiry across the bundled PowerSkills catalog and host-installed skills and agents, with provider-aware model selection and evidence-based verification.",
+  "author": "PowerSkills Team",
+  "license": "MIT",
+  "platforms": {
+    "openai": {
+      "supported": true,
+      "adapter": "openai",
+      "modelAvailability": "configured-or-host"
+    },
+    "anthropic": {
+      "supported": true,
+      "aliases": ["claude"],
+      "adapter": "anthropic",
+      "modelAvailability": "configured-or-host"
+    },
+    "antigravity": {
+      "supported": true,
+      "adapter": "antigravity",
+      "modelAvailability": "configured-or-host"
+    },
+    "custom": {
+      "supported": true,
+      "adapter": "openai-compatible",
+      "modelAvailability": "configured-or-host"
+    },
+    "host": {
+      "supported": true,
+      "adapter": "inherit-active-provider",
+      "modelAvailability": "host-managed"
+    }
+  },
+  "routing": {
+    "automaticOnEveryEnquiry": true,
+    "catalogOrder": ["powerskills", "host-installed", "direct-response"],
+    "modelTiers": ["fast", "balanced", "reasoning"],
+    "hostCapabilityDiscovery": true
+  },
+  "capabilities": {
+    "memory": {
+      "reader": true,
+      "writer": true,
+      "persistence": true,
+      "scope": "relevant-or-user-requested"
+    },
+    "subAgents": {
+      "enabled": true,
+      "maxConcurrent": 10,
+      "isolation": "host-configured"
+    },
+    "recording": {
+      "sessionTracking": true,
+      "eventLogging": true,
+      "stateSnapshots": true,
+      "automaticConversationCapture": false
+    },
+    "agentCatalog": {
+      "source": "third_party/awesome-claude-code-subagents",
+      "licensed": true,
+      "providerNeutralExecution": true
+    }
+  },
+  "agents": [
+    {
+      "id": "memory-writer",
+      "name": "Memory Writer",
+      "type": "on-demand",
+      "scope": "relevant-memory-tasks",
+      "modelTier": "fast",
+      "model": "inherit",
+      "behavior": {
+        "runInParallel": false,
+        "alwaysActive": false,
+        "nonBlocking": true
+      },
+      "description": "Handles requested memory work and relevant continuity lookups without recording every conversation.",
+      "configPath": "agents/memory-writer.json",
+      "documentationPath": "agents/memory-writer.md"
+    }
+  ],
+  "policy": {
+    "installation": "AVAILABLE",
+    "authentication": "HOST_OR_ON_DEMAND",
+    "dataSharing": "NONE",
+    "globalAgentsEnabled": false
+  },
+  "category": "Productivity"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "memory-writer",
+  "displayName": "Memory Writer",
+  "description": "Read or update relevant project memory when continuity is useful or the user asks for it.",
+  "type": "custom-agent",
+  "scope": "on-demand",
+  "model": "inherit",
+  "modelTier": "fast",
+  "systemPrompt": "Read or write only relevant, durable project context. Do not record every conversation. Exclude secrets and unnecessary personal information. Verify writes before claiming they succeeded and honor deletion requests.",
+  "behavior": {
+    "runInParallel": false,
+    "alwaysActive": false,
+    "nonBlocking": true,
+    "priority": "normal"
+  },
+  "triggers": {
+    "onUserRequest": true,
+    "onSessionStart": false,
+    "onSessionEnd": false
+  },
+  "capabilities": {
+    "memoryWrite": true,
+    "memoryRead": true,
+    "memorySearch": true,
+    "sessionTracking": false,
+    "contextMaintenance": true
+  },
+  "integration": {
+    "plugin": "powerskills-memory-orchestrator",
+    "useAPI": true,
+    "autoLoad": true
+  }
+}

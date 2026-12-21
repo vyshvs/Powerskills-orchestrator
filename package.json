@@ -1,0 +1,39 @@
+{
+  "name": "powerskills-memory-orchestrator",
+  "version": "3.6.0",
+  "description": "Provider-neutral orchestration across PowerSkills and host-installed skills and agents, with availability-aware model selection and verification",
+  "main": "index.js",
+  "scripts": {
+    "test": "node scripts/validate-plugin.js && node test/test-suite.js && node test/powerskills-framework.test.js",
+    "validate": "node scripts/validate-plugin.js",
+    "start": "node examples/basic-usage.js",
+    "demo": "node examples/demo.js"
+  },
+  "keywords": [
+    "memory",
+    "orchestrator",
+    "sub-agent",
+    "openai",
+    "claude",
+    "anthropic",
+    "antigravity",
+    "ai",
+    "plugin",
+    "powerskills"
+  ],
+  "author": "PowerSkills Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vyshvs/Powerskills-orchestrator"
+  },
+  "bugs": {
+    "url": "https://github.com/vyshvs/Powerskills-orchestrator/issues"
+  },
+  "homepage": "https://github.com/vyshvs/Powerskills-orchestrator#readme"
+}
