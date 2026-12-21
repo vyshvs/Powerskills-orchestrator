@@ -6,7 +6,7 @@ PowerSkills Memory Orchestrator follows semantic versioning. Only the latest maj
 
 | Version | Supported          | Status           |
 | ------- | ------------------ | ---------------- |
-| 3.5.x   | :white_check_mark: | Current release  |
+| 3.6.x   | :white_check_mark: | Current release  |
 | 3.x.x   | :white_check_mark: | Security patches |
 | 2.x.x   | :x:                | End of life      |
 | < 2.0   | :x:                | End of life      |
@@ -18,7 +18,7 @@ PowerSkills Memory Orchestrator follows semantic versioning. Only the latest maj
 - **CodeQL Scanning**: Automated security scanning on every push
 - **Memory Isolation**: In-memory data storage with session-level isolation
 - **Input Validation**: All user inputs validated before processing
-- **No External Network Calls**: Operates entirely locally (network calls are mocked)
+- **Provider Integrations**: Explicit provider requests use configured HTTP or HTTPS endpoints. Discovery and ordinary routing do not make model API requests.
 
 ## Reporting a Vulnerability
 
@@ -65,7 +65,7 @@ When using PowerSkills Memory Orchestrator:
 ## Known Limitations
 
 1. **Memory Persistence**: Data is in-memory only (no encryption at rest because there is no "at rest")
-2. **Network Security**: Mock HTTP responses for testing - production deployments should implement real HTTPS
+2. **Network Security**: Provider requests use configured HTTP or HTTPS endpoints. Use HTTPS for remote providers and manage credentials through the consuming host.
 3. **Authentication**: Plugin does not implement authentication - this is the responsibility of the consuming application
 
 ## Security Audit History
