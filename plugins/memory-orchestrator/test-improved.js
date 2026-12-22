@@ -6,10 +6,9 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
 import { promises as fs } from 'fs';
-import { join } from 'path';
+import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-import MemoryOrchestrator from './index-improved.js';
+import MemoryOrchestrator from './index.js';
 import QodoIntegration from './qodo-integration.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -24,7 +23,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
     // Clean up any existing test directory
     try {
       await fs.rm(TEST_MEMORY_DIR, { recursive: true, force: true });
-    } catch (error) {
+    } catch {
       // Ignore if doesn't exist
     }
 
@@ -33,7 +32,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
       platform: 'claude',
       qodoEnabled: true,
       qodoAutoFix: true,
-      testCommand: 'echo "Tests passed"'
+      testCommand: 'node -e process.exit(0)'
     });
 
     await orchestrator.initialize();
@@ -43,7 +42,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
     // Clean up test directory
     try {
       await fs.rm(TEST_MEMORY_DIR, { recursive: true, force: true });
-    } catch (error) {
+    } catch {
       // Ignore
     }
   });
@@ -125,9 +124,8 @@ describe('Memory Orchestrator with Qodo Integration', () => {
     it('should filter memory by phase', async () => {
       const memories = await orchestrator.readMemory({ phase: 'Memory Test' });
       assert.ok(memories.length > 0);
+      await orchestrator.completePhase('Memory test done');
     });
-
-    await orchestrator.completePhase('Memory test done');
   });
 
   describe('Sub-Agent Management', () => {
@@ -155,9 +153,8 @@ describe('Memory Orchestrator with Qodo Integration', () => {
 
       assert.strictEqual(completed.status, 'completed');
       assert.ok(completed.endTime);
+      await orchestrator.completePhase('Agent test done');
     });
-
-    await orchestrator.completePhase('Agent test done');
   });
 
   describe('Scaffolding Management', () => {
@@ -180,16 +177,15 @@ describe('Memory Orchestrator with Qodo Integration', () => {
     it('should tear down scaffolding', async () => {
       await orchestrator.tearDownScaffolding('test-scaffold');
       assert.ok(!orchestrator.scaffolding.has('test-scaffold'));
+      await orchestrator.completePhase('Scaffold test done');
     });
-
-    await orchestrator.completePhase('Scaffold test done');
   });
 
   describe('Validation', () => {
     it('should reject invalid phase name', async () => {
       await assert.rejects(
         async () => await orchestrator.startPhase(''),
-        { name: 'ValidationError' }
+        { name: 'MemoryOrchestratorError' }
       );
     });
 
@@ -197,7 +193,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
       await orchestrator.startPhase('Validation Test');
       await assert.rejects(
         async () => await orchestrator.writeMemory('invalid type!', {}),
-        { name: 'ValidationError' }
+        { name: 'MemoryOrchestratorError' }
       );
       await orchestrator.completePhase('Done');
     });
@@ -205,7 +201,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
     it('should reject invalid platform', () => {
       assert.throws(
         () => new MemoryOrchestrator({ platform: 'invalid' }),
-        { name: 'ValidationError' }
+        { name: 'MemoryOrchestratorError' }
       );
     });
   });
@@ -217,7 +213,7 @@ describe('Memory Orchestrator with Qodo Integration', () => {
       qodo = new QodoIntegration({
         enabled: true,
         qodoCommand: 'echo',
-        testCommand: 'echo "test passed"'
+        testCommand: 'node -e process.exit(0)'
       });
     });
 
@@ -252,6 +248,8 @@ describe('Memory Orchestrator with Qodo Integration', () => {
 
   describe('Complete Workflow', () => {
     it('should run complete workflow with quality checks', async () => {
+      const phasesBefore = orchestrator.generateChecklist().length;
+
       // Phase 1: Setup
       await orchestrator.startPhase('Setup', 'Initialize project');
       await orchestrator.createScaffolding('project', { dirs: ['src', 'tests'] });
@@ -274,13 +272,13 @@ describe('Memory Orchestrator with Qodo Integration', () => {
 
       // Verify workflow
       const checklist = orchestrator.generateChecklist();
-      assert.strictEqual(checklist.length, 3);
+      assert.strictEqual(checklist.length, phasesBefore + 3);
       assert.ok(checklist.every(item => item.completed));
 
       // Generate report
       const report = await orchestrator.generateReport();
-      assert.strictEqual(report.summary.totalPhases, 3);
-      assert.strictEqual(report.summary.completedPhases, 3);
+      assert.strictEqual(report.summary.totalPhases, phasesBefore + 3);
+      assert.strictEqual(report.summary.completedPhases, phasesBefore + 3);
     });
   });
 

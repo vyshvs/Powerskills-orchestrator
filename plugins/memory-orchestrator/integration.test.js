@@ -140,6 +140,7 @@ describe('Integration: Scaffolding + Memory + Testing', () => {
     // Check memory for rollback evidence
     const entries = await memory.list();
     const hasRollback = entries.some(e => e.key.includes('rollback'));
+    assert(hasRollback, 'Expected rollback evidence in memory');
   });
 
   it('should track progress across multiple phases', async () => {

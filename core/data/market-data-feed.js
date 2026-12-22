@@ -6,7 +6,6 @@
  */
 
 const https = require('https');
-const http = require('http');
 
 class MarketDataFeed {
   constructor(plugin) {
@@ -82,7 +81,7 @@ class MarketDataFeed {
    */
   async getYahooQuote(symbol) {
     return new Promise((resolve) => {
-      const url = `${this.dataSources.yahoo}/chart/${symbol}?interval=1m&range=1d`;
+      const url = `${this.dataSources.yahoo}/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`;
 
       https.get(url, (res) => {
         let data = '';
@@ -139,7 +138,7 @@ class MarketDataFeed {
       };
 
       const coinId = coinMap[symbol.toUpperCase()] || symbol.toLowerCase();
-      const url = `${this.dataSources.coinGecko}/simple/price?ids=${coinId}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true`;
+      const url = `${this.dataSources.coinGecko}/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true`;
 
       https.get(url, (res) => {
         let data = '';
@@ -226,7 +225,7 @@ class MarketDataFeed {
     return new Promise((resolve) => {
       const period1 = Math.floor(startDate / 1000);
       const period2 = Math.floor(endDate / 1000);
-      const url = `${this.dataSources.yahoo}/chart/${symbol}?period1=${period1}&period2=${period2}&interval=${interval}`;
+      const url = `${this.dataSources.yahoo}/chart/${encodeURIComponent(symbol)}?period1=${period1}&period2=${period2}&interval=${encodeURIComponent(interval)}`;
 
       https.get(url, (res) => {
         let data = '';
@@ -280,7 +279,7 @@ class MarketDataFeed {
 
       const coinId = coinMap[symbol.toUpperCase()] || symbol.toLowerCase();
       const days = Math.ceil((endDate - startDate) / (24 * 60 * 60 * 1000));
-      const url = `${this.dataSources.coinGecko}/coins/${coinId}/market_chart?vs_currency=usd&days=${days}`;
+      const url = `${this.dataSources.coinGecko}/coins/${encodeURIComponent(coinId)}/market_chart?vs_currency=usd&days=${days}`;
 
       https.get(url, (res) => {
         let data = '';
@@ -318,7 +317,8 @@ class MarketDataFeed {
 
     // Using Yahoo Finance news (free)
     return new Promise((resolve) => {
-      const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${symbol}&newsCount=${limit}`;
+      const query = `q=${encodeURIComponent(symbol)}&newsCount=${encodeURIComponent(limit)}&lang=${encodeURIComponent(language)}`;
+      const url = `https://query1.finance.yahoo.com/v1/finance/search?${query}`;
 
       https.get(url, (res) => {
         let data = '';

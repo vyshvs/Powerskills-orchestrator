@@ -44,8 +44,8 @@ module.exports = {
     }
   },
 
-  async executeWorkflow(context) {
-    const { plugin, userMessage } = context;
+  async executeWorkflow() {
+
 
     // Generic workflow implementation
     // TODO: Parse workflow steps from SKILL.md and implement

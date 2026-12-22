@@ -41,7 +41,7 @@ async function runMultiPlatformDemo() {
     });
 
     // Execute task
-    const result = await adapter.executeWithMemory(
+    await adapter.executeWithMemory(
       'Test platform compatibility',
       { phaseName: 'Compatibility Test' }
     );
@@ -133,7 +133,7 @@ async function runComplexWorkflow() {
   orchestrator.tearDownScaffolding('project-structure');
 
   // Mark everything completed
-  const summary = orchestrator.markAllCompleted();
+  orchestrator.markAllCompleted();
   console.log('\n✅ All tasks completed!');
 
   return report;

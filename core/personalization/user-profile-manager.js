@@ -326,7 +326,7 @@ class UserProfileManager {
    * Calculate current portfolio heat (total % at risk)
    */
   calculatePortfolioHeat(userId) {
-    const profile = this.getProfile(userId);
+    this.getProfile(userId);
     // This would integrate with execution monitor to get live positions
     // For now, return 0 (no open positions)
     return 0;

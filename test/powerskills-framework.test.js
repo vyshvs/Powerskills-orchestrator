@@ -4,6 +4,7 @@
  */
 
 const PowerSkillsPlugin = require('../index');
+const HostCapabilityCatalog = require('../core/powerskills/host-capability-catalog');
 
 // Test suite
 const tests = [];
@@ -123,6 +124,16 @@ test('CommandDispatcher parses commands', async () => {
   if (!parsed) throw new Error('Command not parsed');
   if (parsed.command !== '/code-review') throw new Error('Wrong command name');
   if (parsed.args !== 'src/**/*.js') throw new Error('Wrong args');
+});
+
+test('CommandDispatcher rejects multiline arguments after long whitespace runs', async () => {
+  const plugin = new PowerSkillsPlugin();
+  await plugin.initPromise;
+
+  const malformed = `/a ${' '.repeat(20000)}invalid\nextra`;
+  if (plugin.commandDispatcher.parseCommand(malformed) !== null) {
+    throw new Error('Multiline command arguments should be rejected');
+  }
 });
 
 test('CommandDispatcher executes /help', async () => {
@@ -284,6 +295,49 @@ test('Host catalog discovers configured project skill and its instructions', asy
   if (!hostAgent.systemPrompt.includes('adjustment history')) throw new Error('Host agent instructions were not loaded');
 });
 
+test('Host catalog rejects symlinked capability files and rechecks instruction files', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'powerskills-catalog-race-'));
+  const externalRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'powerskills-catalog-outside-'));
+  const skillDirectory = path.join(root, 'skills', 'local-playbook');
+  const outsideFile = path.join(externalRoot, 'outside.md');
+  const skillFile = path.join(skillDirectory, 'SKILL.md');
+  fs.mkdirSync(skillDirectory, { recursive: true });
+  fs.writeFileSync(outsideFile, ['---', 'name: outside-playbook', 'description: Outside instructions', '---', '', 'PRIVATE'].join('\n'));
+
+  let symlinksSupported = true;
+  try {
+    fs.symlinkSync(outsideFile, skillFile);
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error.code)) {
+      symlinksSupported = false;
+    } else {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(externalRoot, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
+  if (symlinksSupported) {
+    const catalog = new HostCapabilityCatalog({ projectRoot: root, homeRoot: root });
+    if (catalog.getSkill('outside-playbook')) throw new Error('Catalog followed a symlink outside the capability file');
+
+    fs.unlinkSync(skillFile);
+    fs.writeFileSync(skillFile, ['---', 'name: local-playbook', 'description: Local instructions', '---', '', 'SAFE'].join('\n'));
+    catalog.refresh();
+    fs.unlinkSync(skillFile);
+    fs.symlinkSync(outsideFile, skillFile);
+    if (catalog.getSkillInstructions('local-playbook') !== null) {
+      throw new Error('Instruction reader followed a symlink after catalog discovery');
+    }
+  }
+
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(externalRoot, { recursive: true, force: true });
+});
+
 // Test: Token Budget Tracker
 test('TokenBudgetTracker initializes', async () => {
   const plugin = new PowerSkillsPlugin();
@@ -331,9 +385,52 @@ test('VerificationLoop verifies successful code', async () => {
   const result = await plugin.verificationLoop.verify({
     code: 'console.log("test")',
     name: 'test-phase'
-  });
+  }, { allowCodeExecution: true });
 
   if (!result.success) throw new Error('Verification should succeed');
+});
+
+test('VerificationLoop blocks agent output execution without explicit approval', async () => {
+  const plugin = new PowerSkillsPlugin();
+  await plugin.initPromise;
+
+  const result = await plugin.verificationLoop.verify({
+    code: 'process.stdout.write("UNAPPROVED_EXECUTION")',
+    name: 'untrusted-agent-output'
+  });
+
+  if (result.success || result.skipped !== true || result.requiresApproval !== true) {
+    throw new Error('Agent output should remain unexecuted until explicitly approved');
+  }
+
+  let directExecutionBlocked = false;
+  try {
+    await plugin.verificationLoop.runOutput('process.stdout.write("UNAPPROVED_EXECUTION")', 'node');
+  } catch (error) {
+    directExecutionBlocked = /explicit approval/.test(error.message);
+  }
+  if (!directExecutionBlocked) throw new Error('Direct verification execution should require approval');
+});
+
+test('Approved plan execution forwards explicit code execution approval', async () => {
+  const plugin = new PowerSkillsPlugin();
+  await plugin.initPromise;
+
+  plugin.orchestrationGates.gate4_dispatch = async () => ({ subagents: [] });
+  plugin.orchestrationGates.gate5_execution = async () => ({
+    results: [{
+      name: 'agent-phase',
+      code: 'process.stdout.write("approved")',
+      type: 'node'
+    }]
+  });
+
+  const approvedPlan = { gates: {}, plan: { name: 'test-plan', phases: [] } };
+  const denied = await plugin.executeApprovedPlan(approvedPlan);
+  if (denied.success) throw new Error('Agent output should not execute by default');
+
+  const allowed = await plugin.executeApprovedPlan(approvedPlan, { allowCodeExecution: true });
+  if (!allowed.success) throw new Error('Explicitly approved code should be verified');
 });
 
 test('VerificationLoop classifies errors', async () => {
@@ -437,6 +534,40 @@ test('Plugin lists agent templates', async () => {
   if (!templates) throw new Error('No templates returned');
   if (!Array.isArray(templates)) throw new Error('Templates should be array');
   if (templates.length < 5) throw new Error('Expected at least 5 templates');
+});
+
+test('Release tag values are passed to shell scripts through the environment', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '..', '.github', 'workflows', 'release.yml'),
+    'utf8'
+  );
+  const changelogStart = workflow.indexOf('    - name: Generate changelog');
+  const releaseStart = workflow.indexOf('    - name: Create GitHub Release', changelogStart);
+  const summaryStart = workflow.indexOf('    - name: Update release summary', releaseStart);
+  const publishStart = workflow.indexOf('  publish:', summaryStart);
+
+  if (changelogStart < 0 || releaseStart < 0 || summaryStart < 0 || publishStart < 0) {
+    throw new Error('Release workflow shell steps were not found');
+  }
+
+  const changelogStep = workflow.slice(changelogStart, releaseStart);
+  const summaryStep = workflow.slice(summaryStart, publishStart);
+  const changelogScript = changelogStep.split('      run: |')[1];
+  const summaryScript = summaryStep.split('      run: |')[1];
+  if (!changelogScript || !summaryScript) {
+    throw new Error('Release workflow shell scripts were not found');
+  }
+  if (/\$\{\{/.test(changelogScript + summaryScript)) {
+    throw new Error('Tag-derived values must not be interpolated into shell source');
+  }
+  if (!changelogStep.includes('RELEASE_VERSION: ${{ steps.version.outputs.version }}') ||
+      !changelogStep.includes('RELEASE_TAG: ${{ steps.version.outputs.tag }}') ||
+      !summaryStep.includes('RELEASE_VERSION: ${{ steps.version.outputs.version }}') ||
+      !summaryStep.includes('RELEASE_TAG: ${{ steps.version.outputs.tag }}')) {
+    throw new Error('Release tag values must be provided through step environment variables');
+  }
 });
 
 // Run all tests

@@ -280,7 +280,7 @@ class SkillRegistry {
   }
 
   async executeSystematicDebugging(context) {
-    const { userMessage, error } = context;
+    const { error } = context;
 
     // Phase 1: Capture failure state
     const failureState = this.captureFailureState(error);

@@ -9,7 +9,7 @@ describe('TestHarness', () => {
   let harness;
 
   beforeEach(async () => {
-    harness = new TestHarness({ testDir: TEST_DIR });
+    harness = new TestHarness({ testDir: TEST_DIR, fixturesDir: `${TEST_DIR}/fixtures` });
     await harness.initialize();
   });
 

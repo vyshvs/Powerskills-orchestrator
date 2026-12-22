@@ -5,7 +5,6 @@
 
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
-import { join } from 'path';
 
 export class QodoIntegration {
   constructor(config = {}) {

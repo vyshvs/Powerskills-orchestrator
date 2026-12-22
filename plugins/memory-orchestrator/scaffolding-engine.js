@@ -248,7 +248,7 @@ class ScaffoldingTree extends EventEmitter {
    * Get a phase by name
    */
   getPhase(name) {
-    for (const [id, node] of this.nodes) {
+    for (const node of this.nodes.values()) {
       if (node.type === 'phase' && node.name === name) {
         return node;
       }
@@ -621,7 +621,7 @@ class ScaffoldingTree extends EventEmitter {
       rolledBack: 0
     };
 
-    for (const [id, node] of this.nodes) {
+    for (const node of this.nodes.values()) {
       stats.total++;
       const stateKey = node.state.toLowerCase().replace(/_/g, '');
 

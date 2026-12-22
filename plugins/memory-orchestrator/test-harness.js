@@ -1,8 +1,8 @@
-import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import { mock } from 'node:test';
 import assert from 'node:assert';
 import { spawn } from 'child_process';
-import { writeFile, readFile, rm, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
+import { writeFile, readFile, rm, mkdir, open, lstat } from 'fs/promises';
+import { constants as fsConstants, existsSync } from 'fs';
 import path from 'path';
 
 /**
@@ -377,19 +377,60 @@ class TestHarness {
    * Snapshot testing
    */
   async snapshot(name, data) {
-    const snapshotPath = path.join(this.config.testDir, 'snapshots', `${name}.json`);
-    await this.ensureDirectory(path.dirname(snapshotPath));
-
-    if (existsSync(snapshotPath)) {
-      // Compare with existing snapshot
-      const existing = JSON.parse(await readFile(snapshotPath, 'utf8'));
-      assert.deepStrictEqual(data, existing,
-        `Snapshot mismatch for ${name}. Run with UPDATE_SNAPSHOTS=1 to update.`);
-    } else {
-      // Create new snapshot
-      await writeFile(snapshotPath, JSON.stringify(data, null, 2), 'utf8');
-      console.log(`📸 Created snapshot: ${name}`);
+    if (typeof name !== 'string' || !name || name === '.' || name === '..' ||
+        name.includes('/') || name.includes('\\') || name.includes('\0')) {
+      throw new TypeError('Snapshot name must be a non-empty file name');
     }
+
+    const snapshotDirectory = path.resolve(this.config.testDir, 'snapshots');
+    const snapshotPath = path.resolve(snapshotDirectory, `${name}.json`);
+    if (!snapshotPath.startsWith(`${snapshotDirectory}${path.sep}`)) {
+      throw new TypeError('Snapshot path must stay inside the snapshots directory');
+    }
+    await this.ensureDirectory(snapshotDirectory);
+
+    try {
+      const noFollow = fsConstants.O_NOFOLLOW || 0;
+      const snapshotFile = await open(
+        snapshotPath,
+        fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY | noFollow,
+        0o600
+      );
+      try {
+        await snapshotFile.writeFile(JSON.stringify(data, null, 2), 'utf8');
+      } finally {
+        await snapshotFile.close();
+      }
+      console.log(`📸 Created snapshot: ${name}`);
+      return;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+
+    const existing = JSON.parse(await readRegularSnapshot(snapshotPath));
+    assert.deepStrictEqual(data, existing,
+      `Snapshot mismatch for ${name}. Run with UPDATE_SNAPSHOTS=1 to update.`);
+  }
+}
+
+async function readRegularSnapshot(snapshotPath) {
+  const noFollow = fsConstants.O_NOFOLLOW || 0;
+  const snapshotFile = await open(snapshotPath, fsConstants.O_RDONLY | noFollow);
+  try {
+    const openedStats = await snapshotFile.stat();
+    if (!openedStats.isFile()) {
+      throw new Error('Snapshot path must refer to a regular file');
+    }
+    if (!noFollow) {
+      const currentPathStats = await lstat(snapshotPath);
+      if (!currentPathStats.isFile() || currentPathStats.isSymbolicLink() ||
+          openedStats.dev !== currentPathStats.dev || openedStats.ino !== currentPathStats.ino) {
+        throw new Error('Snapshot file changed while it was being opened');
+      }
+    }
+    return await snapshotFile.readFile('utf8');
+  } finally {
+    await snapshotFile.close();
   }
 }
 
@@ -434,7 +475,7 @@ class CoverageTracker {
     let totalLines = 0;
     let coveredLines = 0;
 
-    for (const [filePath, data] of this.coverage.files) {
+    for (const data of this.coverage.files.values()) {
       totalLines += data.lines.total;
       coveredLines += data.lines.covered;
     }

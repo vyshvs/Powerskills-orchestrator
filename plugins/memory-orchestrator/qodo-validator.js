@@ -47,7 +47,7 @@ class QodoValidator {
 
     try {
       // Run Qodo review
-      const result = await this.executeQodo(filePath, tempOutputFile);
+      await this.executeQodo(filePath, tempOutputFile);
 
       // Parse results
       const review = await this.parseQodoOutput(tempOutputFile);

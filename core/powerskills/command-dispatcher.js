@@ -90,18 +90,52 @@ class CommandDispatcher {
     }
 
     const trimmed = userInput.trim();
-
-    // Match /command-name followed by optional arguments
-    // Fixed regex to prevent ReDoS - use explicit limits
-    const match = trimmed.match(/^\/([a-z][a-z0-9-]{0,50})(?:\s+(.*))?$/i);
-
-    if (!match) {
+    if (trimmed[0] !== '/') {
       return null;
     }
 
+    let index = 1;
+    const firstCode = trimmed.charCodeAt(index);
+    if (!((firstCode >= 65 && firstCode <= 90) || (firstCode >= 97 && firstCode <= 122))) {
+      return null;
+    }
+    index += 1;
+
+    let nameLength = 1;
+    while (index < trimmed.length) {
+      const code = trimmed.charCodeAt(index);
+      const isLetter = (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+      const isDigit = code >= 48 && code <= 57;
+      if (!isLetter && !isDigit && code !== 45) break;
+      nameLength += 1;
+      if (nameLength > 51) return null;
+      index += 1;
+    }
+
+    const commandNameEnd = index;
+    if (index < trimmed.length && !/\s/.test(trimmed[index])) {
+      return null;
+    }
+
+    while (index < trimmed.length && /\s/.test(trimmed[index])) {
+      const code = trimmed.charCodeAt(index);
+      if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029) {
+        return null;
+      }
+      index += 1;
+    }
+
+    const args = trimmed.slice(index);
+    for (let argIndex = 0; argIndex < args.length; argIndex += 1) {
+      const code = args.charCodeAt(argIndex);
+      if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029) {
+        return null;
+      }
+    }
+
     return {
-      command: `/${match[1].toLowerCase()}`,
-      args: match[2]?.trim() || ''
+      command: `/${trimmed.slice(1, commandNameEnd).toLowerCase()}`,
+      args: args.trim()
     };
   }
 

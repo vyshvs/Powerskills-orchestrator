@@ -1,7 +1,8 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';
-import { rm, mkdir } from 'fs/promises';
+import { rm, mkdir, writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
+import path from 'path';
 import { EnhancedMemoryManager } from './enhanced-memory-manager.js';
 
 const TEST_MEMORY_DIR = '.memory/test-enhanced-memory';
@@ -139,6 +140,31 @@ describe('EnhancedMemoryManager', () => {
 
     assert.strictEqual(history.length >= 2, true);
     assert.strictEqual(history[0].metadata.version > history[history.length - 1].metadata.version, true);
+  });
+
+  it('should keep version history reads and writes inside the memory directory', async () => {
+    const key = '../../test-enhanced-memory-outside';
+    const outsideVersionDirectory = path.resolve(TEST_MEMORY_DIR, 'versions', key);
+    try {
+      await mkdir(outsideVersionDirectory, { recursive: true });
+      await writeFile(path.join(outsideVersionDirectory, 'v99.json'), JSON.stringify({
+        key,
+        data: { secret: 'outside' },
+        metadata: { version: 99 }
+      }), 'utf8');
+
+      assert.deepStrictEqual(await manager.getVersionHistory(key), []);
+
+      await rm(outsideVersionDirectory, { recursive: true, force: true });
+      await manager.write(key, { value: 1 });
+      await manager.write(key, { value: 2 });
+
+      assert.strictEqual(existsSync(outsideVersionDirectory), false);
+      const history = await manager.getVersionHistory(key);
+      assert.deepStrictEqual(history.map(entry => entry.data.value), [1]);
+    } finally {
+      await rm(outsideVersionDirectory, { recursive: true, force: true });
+    }
   });
 
   it('should restore a previous version', async () => {

@@ -13,6 +13,7 @@ class EnhancedMemoryManager {
     this.enableVersioning = config.enableVersioning !== false;
     this.enableIndexing = config.enableIndexing !== false;
     this.compressionEnabled = config.compressionEnabled || false;
+    this.indexMutationQueue = Promise.resolve();
   }
 
   /**
@@ -254,7 +255,7 @@ class EnhancedMemoryManager {
       return [];
     }
 
-    const versionsDir = path.join(this.memoryDir, 'versions', key);
+    const versionsDir = this.getVersionDir(key);
 
     if (!existsSync(versionsDir)) {
       return [];
@@ -299,7 +300,7 @@ class EnhancedMemoryManager {
    * Archive a version
    */
   async archiveVersion(key, entry) {
-    const versionsDir = path.join(this.memoryDir, 'versions', key);
+    const versionsDir = this.getVersionDir(key);
     await this.ensureDirectory(versionsDir);
 
     // Check existing versions
@@ -308,19 +309,26 @@ class EnhancedMemoryManager {
     if (versions.length >= this.maxVersions) {
       // Remove oldest version
       const oldest = versions[versions.length - 1];
-      const oldestPath = path.join(
-        versionsDir,
-        `v${oldest.metadata.version}.json`
-      );
-      if (existsSync(oldestPath)) {
-        await rm(oldestPath, { force: true });
+      const oldestVersion = oldest.metadata?.version;
+      if (Number.isSafeInteger(oldestVersion) && oldestVersion >= 0) {
+        const oldestPath = path.join(
+          versionsDir,
+          `v${oldestVersion}.json`
+        );
+        if (existsSync(oldestPath)) {
+          await rm(oldestPath, { force: true });
+        }
       }
     }
 
     // Save new version
+    const version = entry.metadata?.version;
+    if (!Number.isSafeInteger(version) || version < 0) {
+      throw new TypeError('Entry version must be a non-negative integer');
+    }
     const versionPath = path.join(
       versionsDir,
-      `v${entry.metadata.version}.json`
+      `v${version}.json`
     );
     await writeFile(versionPath, JSON.stringify(entry, null, 2), 'utf8');
   }
@@ -340,51 +348,65 @@ class EnhancedMemoryManager {
   }
 
   /**
+   * Serialize index writes so concurrent memory operations cannot overwrite one another.
+   */
+  enqueueIndexMutation(mutation) {
+    const operation = this.indexMutationQueue.then(mutation, mutation);
+    this.indexMutationQueue = operation.catch(() => {});
+    return operation;
+  }
+
+  /**
    * Update search index
    */
   async updateIndex(key, entry) {
-    const index = await this.loadIndex();
+    return this.enqueueIndexMutation(async () => {
+      const index = await this.loadIndex();
+      index[key] = {
+        metadata: entry.metadata,
+        checksum: entry.checksum,
+        lastIndexed: new Date().toISOString()
+      };
 
-    index[key] = {
-      metadata: entry.metadata,
-      checksum: entry.checksum,
-      lastIndexed: new Date().toISOString()
-    };
-
-    const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
-    await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+      const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
+      await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+    });
   }
 
   /**
    * Remove from index
    */
   async removeFromIndex(key) {
-    const index = await this.loadIndex();
-    delete index[key];
+    return this.enqueueIndexMutation(async () => {
+      const index = await this.loadIndex();
+      delete index[key];
 
-    const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
-    await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+      const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
+      await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+    });
   }
 
   /**
    * Rebuild index from all entries
    */
   async rebuildIndex() {
-    const entries = await this.list();
-    const index = {};
+    return this.enqueueIndexMutation(async () => {
+      const entries = await this.list();
+      const index = {};
 
-    for (const entry of entries) {
-      index[entry.key] = {
-        metadata: entry.metadata,
-        checksum: entry.checksum,
-        lastIndexed: new Date().toISOString()
-      };
-    }
+      for (const entry of entries) {
+        index[entry.key] = {
+          metadata: entry.metadata,
+          checksum: entry.checksum,
+          lastIndexed: new Date().toISOString()
+        };
+      }
 
-    const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
-    await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+      const indexPath = path.join(this.memoryDir, 'indexes', 'main.json');
+      await writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
 
-    return index;
+      return index;
+    });
   }
 
   /**
@@ -435,12 +457,37 @@ class EnhancedMemoryManager {
   }
 
   /**
+   * Sanitize a memory key for safe filesystem usage
+   */
+  sanitizeKey(key) {
+    if (typeof key !== 'string' || key.length === 0) {
+      throw new TypeError('Memory key must be a non-empty string');
+    }
+    return key.replace(/[^a-zA-Z0-9-_]/g, '_');
+  }
+
+  /**
+   * Get version history directory confined to the memory versions root
+   */
+  getVersionDir(key) {
+    const versionsRoot = path.resolve(this.memoryDir, 'versions');
+    const versionDir = path.resolve(versionsRoot, this.sanitizeKey(key));
+    if (!versionDir.startsWith(`${versionsRoot}${path.sep}`)) {
+      throw new TypeError('Version path must stay inside the versions directory');
+    }
+    return versionDir;
+  }
+
+  /**
    * Get entry path
    */
   getEntryPath(key) {
-    // Sanitize key for filesystem
-    const sanitized = key.replace(/[^a-zA-Z0-9-_]/g, '_');
-    return path.join(this.memoryDir, 'entries', `${sanitized}.json`);
+    const entriesRoot = path.resolve(this.memoryDir, 'entries');
+    const entryPath = path.resolve(entriesRoot, `${this.sanitizeKey(key)}.json`);
+    if (!entryPath.startsWith(`${entriesRoot}${path.sep}`)) {
+      throw new TypeError('Entry path must stay inside the entries directory');
+    }
+    return entryPath;
   }
 
   /**

@@ -129,7 +129,6 @@ class TaskRouter {
 
   estimateComplexity(userMessage, taskType) {
     const message = String(userMessage || '');
-    const rule = this.taskPatterns[taskType] || this.taskPatterns.GENERAL;
     const words = message.trim() ? message.trim().split(/\s+/).length : 0;
     const explicitComplexity = /\b(?:comprehensive|end to end|multi[- ]step|full system|large scale|production ready)\b/i.test(message);
     const explicitSimplicity = /\b(?:quick|brief|simple|one sentence|just tell me)\b/i.test(message);

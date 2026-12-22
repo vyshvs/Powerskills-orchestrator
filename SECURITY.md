@@ -20,6 +20,10 @@ PowerSkills Memory Orchestrator follows semantic versioning. Only the latest maj
 - **Input Validation**: All user inputs validated before processing
 - **Provider Integrations**: Explicit provider requests use configured HTTP or HTTPS endpoints. Discovery and ordinary routing do not make model API requests.
 
+## Agent Output Execution
+
+The verification loop can execute code returned by an agent. It is disabled by default. A caller must pass `allowCodeExecution: true` to `executeApprovedPlan` or the verification method to enable it. This is not a sandbox. Executed code has the same operating-system permissions as the host process, so enable it only when the returned code is trusted.
+
 ## Reporting a Vulnerability
 
 We take security vulnerabilities seriously. If you discover a security issue, please report it responsibly:

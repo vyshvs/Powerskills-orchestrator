@@ -7,21 +7,6 @@
 const fs = require('fs');
 const path = require('path');
 
-// Common ReDoS patterns and their safe replacements
-const fixes = [
-  // [a-z]+ followed by more quantifiers
-  { pattern: /\/\^?\[([^\]]+)\]\+/g, replace: (match, chars) => `/^?[${chars}]*?` },
-
-  // Nested quantifiers like (.*)+
-  { pattern: /\(\.[\*\+]\)[\*\+]/g, replace: '(.*?)' },
-
-  // Character class with + that can backtrack
-  { pattern: /\[([^\]]+)\]\+/g, replace: (match, chars) => `[${chars}]*?` },
-
-  // .+ or .* at the start of complex patterns
-  { pattern: /\/\.[\*\+](?=.*[\[\(])/g, replace: '/.*?' },
-];
-
 let filesFixed = 0;
 let issuesFixed = 0;
 

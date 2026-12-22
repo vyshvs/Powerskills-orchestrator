@@ -13,10 +13,19 @@ class VerificationLoop {
     this.maxRetries = 3;
   }
 
-  async verify(phaseResult) {
+  async verify(phaseResult, options = {}) {
     if (!phaseResult || !phaseResult.code) {
       // No code to verify, assume success
       return { success: true, output: phaseResult };
+    }
+
+    if (options?.allowCodeExecution !== true) {
+      return {
+        success: false,
+        skipped: true,
+        requiresApproval: true,
+        message: 'Code execution is disabled. Pass allowCodeExecution: true only for trusted output.'
+      };
     }
 
     let attempt = 0;
@@ -32,7 +41,7 @@ class VerificationLoop {
 
       try {
         // Run the output
-        const output = await this.runOutput(currentCode, phaseResult.type);
+        const output = await this.runOutput(currentCode, phaseResult.type, options);
 
         // Analyze logs
         const analysis = await this.analyzeLogs(output);
@@ -74,20 +83,27 @@ class VerificationLoop {
     };
   }
 
-  async runOutput(code, type = 'javascript') {
+  async runOutput(code, type = 'javascript', options = {}) {
+    this.requireExecutionApproval(options);
     const codeType = this.detectCodeType(code, type);
 
     switch (codeType) {
       case 'node':
-        return await this.runNode(code);
+        return await this.runNode(code, options);
       case 'bash':
-        return await this.runBash(code);
+        return await this.runBash(code, options);
       case 'test':
-        return await this.runTests(code);
+        return await this.runTests(code, options);
       case 'python':
-        return await this.runPython(code);
+        return await this.runPython(code, options);
       default:
         return await this.runGeneric(code);
+    }
+  }
+
+  requireExecutionApproval(options) {
+    if (options?.allowCodeExecution !== true) {
+      throw new Error('Code execution requires explicit approval');
     }
   }
 
@@ -107,7 +123,8 @@ class VerificationLoop {
     return 'node'; // Default
   }
 
-  async runNode(code) {
+  async runNode(code, options = {}) {
+    this.requireExecutionApproval(options);
     try {
       // Use spawn to prevent command injection - execAsync doesn't support array syntax
       const { spawn } = require('child_process');
@@ -141,7 +158,8 @@ class VerificationLoop {
     }
   }
 
-  async runBash(code) {
+  async runBash(code, options = {}) {
+    this.requireExecutionApproval(options);
     try {
       const { stdout, stderr } = await execAsync(code, { shell: '/bin/bash' });
       return {
@@ -160,7 +178,8 @@ class VerificationLoop {
     }
   }
 
-  async runTests(code) {
+  async runTests(code, options = {}) {
+    this.requireExecutionApproval(options);
     // Assume npm test or similar
     try {
       const { stdout, stderr } = await execAsync('npm test', { timeout: 60000 });
@@ -180,7 +199,8 @@ class VerificationLoop {
     }
   }
 
-  async runPython(code) {
+  async runPython(code, options = {}) {
+    this.requireExecutionApproval(options);
     try {
       // Use spawn to prevent command injection - execAsync doesn't support array syntax
       const { spawn } = require('child_process');

@@ -119,10 +119,11 @@ Memory operations are scoped:
 
 ## Security Considerations
 
-### No External Code Execution
+### Code Execution Boundaries
 - No dynamic imports from URLs
-- No eval() or Function() constructor usage
-- All code is statically included
+- The verification loop may run code returned by an agent only when its caller explicitly opts in with `allowCodeExecution: true`
+- Opted-in code runs with the host process permissions and is not sandboxed
+- Other functionality does not evaluate source strings dynamically
 
 ### No Telemetry or Phone Home
 - No data sent to external servers

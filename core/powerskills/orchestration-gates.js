@@ -51,7 +51,7 @@ class OrchestrationGates {
     }
   }
 
-  async executeApprovedPlan(gates, plan) {
+  async executeApprovedPlan(gates, plan, options = {}) {
     try {
       // Gate 4: Dispatch
       const gate4 = await this.gate4_dispatch(plan.phases);
@@ -62,7 +62,7 @@ class OrchestrationGates {
       this.recordGate(5, 'execution', gate5);
 
       // Gate 6: Verification
-      const gate6 = await this.gate6_verification(gate5.results);
+      const gate6 = await this.gate6_verification(gate5.results, options);
       this.recordGate(6, 'verification', gate6);
 
       // Gate 7: Completion
@@ -315,13 +315,13 @@ class OrchestrationGates {
     return { results };
   }
 
-  async gate6_verification(results) {
+  async gate6_verification(results, options = {}) {
     this.currentGate = 6;
 
     const verified = [];
 
     for (const result of results) {
-      const verificationResult = await this.plugin.verificationLoop.verify(result);
+      const verificationResult = await this.plugin.verificationLoop.verify(result, options);
       verified.push(verificationResult);
     }
 

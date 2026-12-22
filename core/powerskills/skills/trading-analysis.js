@@ -274,33 +274,6 @@ Analyzing current market regime, risk sentiment, and key catalysts...
 }
 
 /**
- * Get personalized position sizing for user
- */
-function getPersonalizedPositionSizing(plugin, tradeSetup) {
-  if (!plugin.userProfileManager) {
-    return 'User profile unavailable. Use generic position sizing calculator.';
-  }
-
-  const sizing = plugin.userProfileManager.calculatePositionSize('default', tradeSetup);
-
-  if (!sizing.allowed) {
-    return `
-❌ **Trade Not Allowed**
-${sizing.reason}
-${sizing.suggestion || ''}
-`;
-  }
-
-  return `
-✅ **Position Size Calculation**
-- **Size:** ${sizing.size} ${tradeSetup.market === 'forex' ? 'lots' : tradeSetup.market === 'stocks' ? 'shares' : 'units'}
-- **Risk Amount:** $${sizing.riskAmount.toFixed(2)} (${sizing.riskPercent.toFixed(2)}% of account)
-- **Portfolio Heat:** ${sizing.portfolioHeat.toFixed(1)}% (after adding this position)
-${sizing.adjustments ? `- **Note:** ${sizing.adjustments}` : ''}
-`;
-}
-
-/**
  * Strategy development analysis
  */
 async function analyzeWithStrategyDeveloper(userMessage, plugin) {

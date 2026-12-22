@@ -226,7 +226,7 @@ export class WorkflowEngine {
       pending: 0
     };
 
-    for (const [name, workflow] of this.workflows) {
+    for (const workflow of this.workflows.values()) {
       if (workflow.status === 'completed') {
         summary.completed++;
       } else if (workflow.status === 'failed') {

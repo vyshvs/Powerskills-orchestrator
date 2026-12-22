@@ -47,9 +47,9 @@ class HostCapabilityCatalog {
       for (const entry of entries) {
         if (kind === 'skills' && entry.isDirectory()) {
           const skillFile = path.join(directory, entry.name, 'SKILL.md');
-          if (fs.existsSync(skillFile)) this.addRecord(skills, skillFile, 'skill');
+          this.addRecord(skills, skillFile, 'skill');
           const markdownFile = path.join(directory, `${entry.name}.md`);
-          if (fs.existsSync(markdownFile)) this.addRecord(skills, markdownFile, 'skill');
+          this.addRecord(skills, markdownFile, 'skill');
         } else if (kind === 'agents' && entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
           this.addRecord(agents, path.join(directory, entry.name), 'agent');
         }
@@ -89,12 +89,8 @@ class HostCapabilityCatalog {
 
   addRecord(target, filePath, kind) {
     if (target.size >= this.maxFiles) return;
-    let content;
-    try {
-      const stats = fs.statSync(filePath);
-      if (stats.size > 524288) return;
-      content = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
-    } catch (_) { return; }
+    const content = this.readRegularFile(filePath, 524288);
+    if (content === null) return;
     const fields = this.parseFrontmatter(content);
     if (!fields) return;
     const name = fields.name || path.basename(filePath, '.md');
@@ -171,15 +167,50 @@ class HostCapabilityCatalog {
 
   readInstructions(record) {
     if (!record?.sourcePath) return null;
-    let content;
-    try {
-      const stats = fs.statSync(record.sourcePath);
-      if (stats.size > 262144) return null;
-      content = fs.readFileSync(record.sourcePath, 'utf8').replace(/^\uFEFF/, '');
-    } catch (_) { return null; }
+    const content = this.readRegularFile(record.sourcePath, 262144);
+    if (content === null) return null;
     if (!content.startsWith('---')) return content.trim();
     const end = content.indexOf('\n---', 3);
     return end < 0 ? content.trim() : content.slice(end + 4).trim();
+  }
+
+  readRegularFile(filePath, maxBytes) {
+    let descriptor;
+    try {
+      const noFollow = fs.constants.O_NOFOLLOW || 0;
+      descriptor = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+      const openedStats = fs.fstatSync(descriptor);
+      if (!openedStats.isFile() || openedStats.size > maxBytes) {
+        return null;
+      }
+
+      if (!noFollow) {
+        const currentPathStats = fs.lstatSync(filePath);
+        if (!currentPathStats.isFile() || currentPathStats.isSymbolicLink() ||
+            openedStats.dev !== currentPathStats.dev || openedStats.ino !== currentPathStats.ino) {
+          return null;
+        }
+      }
+
+      const chunks = [];
+      let totalBytes = 0;
+      while (totalBytes <= maxBytes) {
+        const chunk = Buffer.alloc(Math.min(8192, maxBytes + 1 - totalBytes));
+        const bytesRead = fs.readSync(descriptor, chunk, 0, chunk.length, null);
+        if (bytesRead === 0) break;
+        totalBytes += bytesRead;
+        if (totalBytes > maxBytes) return null;
+        chunks.push(chunk.subarray(0, bytesRead));
+      }
+
+      return Buffer.concat(chunks, totalBytes).toString('utf8').replace(/^\uFEFF/, '');
+    } catch (_) {
+      return null;
+    } finally {
+      if (descriptor !== undefined) {
+        try { fs.closeSync(descriptor); } catch (_) { /* already closed */ }
+      }
+    }
   }
 
   getSkillInstructions(name) {

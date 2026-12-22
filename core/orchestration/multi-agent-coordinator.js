@@ -48,8 +48,7 @@ class MultiAgentCoordinator {
     const {
       request,
       agents = ['market-analyst', 'technical-analyst', 'risk-manager', 'master-trader'],
-      mode = 'parallel-then-synthesize', // 'parallel-then-synthesize', 'sequential', 'debate'
-      userId = 'default'
+      mode = 'parallel-then-synthesize' // 'parallel-then-synthesize', 'sequential', 'debate'
     } = options;
 
     const collaborationId = `collab-${Date.now()}`;

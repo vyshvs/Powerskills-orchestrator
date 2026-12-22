@@ -261,13 +261,14 @@ class PowerSkillsPlugin {
     return result;
   }
 
-  async executeApprovedPlan(plan) {
+  async executeApprovedPlan(plan, options = {}) {
     this.ensureSessionActive();
 
     // Continue with gates 4-7
     const result = await this.orchestrationGates.executeApprovedPlan(
       plan.gates,
-      plan.plan
+      plan.plan,
+      options
     );
 
     return result;

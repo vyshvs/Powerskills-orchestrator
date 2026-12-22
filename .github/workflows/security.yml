@@ -10,6 +10,9 @@ on:
     # Run weekly on Monday at 00:00 UTC
     - cron: '0 0 * * 1'
 
+permissions:
+  contents: read
+
 jobs:
   codeql:
     name: CodeQL Analysis
@@ -85,6 +88,17 @@ jobs:
         else
           echo "✅ SECURITY.md contains a vulnerability reporting policy" >> $GITHUB_STEP_SUMMARY
         fi
+
+    - name: Run security regression checks
+      run: |
+        node --check plugins/memory-orchestrator/test-improved.js
+        node --test \
+          plugins/memory-orchestrator/enhanced-memory-manager.test.js \
+          plugins/memory-orchestrator/integration.test.js \
+          plugins/memory-orchestrator/scaffolding-engine.test.js \
+          plugins/memory-orchestrator/test-harness.security.test.js \
+          plugins/memory-orchestrator/test-harness.test.js \
+          plugins/memory-orchestrator/test-improved.js
 
   dependency-check:
     name: Dependency Check

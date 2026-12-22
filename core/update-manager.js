@@ -39,7 +39,6 @@ class UpdateManager {
   async fetchLatestRelease() {
     // This would make actual HTTP request in production
     // For now, checking GitHub API endpoint structure
-    const url = `${this.repository}/releases/latest`;
 
     // Placeholder: In production, use fetch or https module
     // const response = await fetch(url, {
