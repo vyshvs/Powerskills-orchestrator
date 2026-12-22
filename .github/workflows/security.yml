@@ -91,14 +91,19 @@ jobs:
 
     - name: Run security regression checks
       run: |
+        set -e
         node --check plugins/memory-orchestrator/test-improved.js
-        node --test \
+        for test_file in \
           plugins/memory-orchestrator/enhanced-memory-manager.test.js \
           plugins/memory-orchestrator/integration.test.js \
           plugins/memory-orchestrator/scaffolding-engine.test.js \
           plugins/memory-orchestrator/test-harness.security.test.js \
           plugins/memory-orchestrator/test-harness.test.js \
-          plugins/memory-orchestrator/test-improved.js
+          plugins/memory-orchestrator/test-improved.js; do
+          echo "::group::$test_file"
+          node "$test_file"
+          echo "::endgroup::"
+        done
 
   dependency-check:
     name: Dependency Check
